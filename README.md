@@ -127,6 +127,10 @@ Before publishing your fork, scan for:
 └── LICENSE
 ```
 
+## Note
+
+This is my first small tool. A journey of a thousand miles begins here.
+
 ## License
 
 MIT
