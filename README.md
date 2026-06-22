@@ -72,6 +72,40 @@ By default the trigger runs daily at `11:00` in `Asia/Shanghai`.
 
 中文：默认定时器会在 `Asia/Shanghai` 时区每天 `11:00` 运行。
 
+## How It Works / 完整流程
+
+The sync job follows this flow:
+
+1. Read required credentials and IDs from Apps Script Script Properties.
+2. Request a Feishu/Lark tenant access token with the configured app ID and app secret.
+3. Open the source Google spreadsheet by ID.
+4. Read all source tabs and build safe target tab names.
+5. Read the target Feishu/Lark workbook structure.
+6. Create missing target tabs and reuse or rename default tabs when possible.
+7. Delete extra target tabs when `DELETE_EXTRA_TARGET_SHEETS` is enabled.
+8. For each source tab, calculate the used range.
+9. Unmerge the target range and clear existing target cells.
+10. Write Google display values into Feishu/Lark in CSV chunks.
+11. Reapply selected visual structure such as cell styles, column widths, frozen panes, and merged cells.
+12. Log the sync result for each tab.
+13. The daily trigger repeats the same overwrite workflow on schedule.
+
+中文完整流程：
+
+1. 从 Apps Script Script Properties 读取必填配置和密钥。
+2. 使用配置的飞书/ Lark app ID 和 app secret 获取 tenant access token。
+3. 通过 Google spreadsheet ID 打开源 Google 表格。
+4. 读取所有源工作表，并生成安全的目标子表名称。
+5. 读取目标飞书/ Lark 电子表格的当前结构。
+6. 创建缺失的目标子表，并尽量复用或重命名默认子表。
+7. 如果启用 `DELETE_EXTRA_TARGET_SHEETS`，删除目标表中多余的子表。
+8. 对每个源工作表计算实际使用区域。
+9. 取消目标区域合并，并清空目标单元格。
+10. 分块把 Google 表格的显示值写入飞书/ Lark。
+11. 重新应用选定的视觉结构，例如单元格样式、列宽、冻结窗格和合并单元格。
+12. 为每个子表记录同步结果日志。
+13. 每日定时器会按计划重复同样的覆盖同步流程。
+
 ## Apps Script Functions / 脚本函数
 
 - `syncGoogleToFeishuSpreadsheet`: full overwrite sync from Google Sheets to Feishu/Lark Sheets.
@@ -98,6 +132,20 @@ For large sheets, values are copied in full, but styles are copied only for the 
 `COPY_ROW_HEIGHTS` is `false` by default so manual row-height edits in Feishu/Lark are not overwritten by the next sync.
 
 中文：`COPY_ROW_HEIGHTS` 默认是 `false`，所以你在飞书/ Lark 中手动调整的行高不会被下一次同步覆盖。
+
+## Why Limit Style Rendering / 为什么限制格式渲染长度
+
+Apps Script has a limited execution window. Copying cell values is relatively fast because the script writes values in CSV chunks, but copying visual formatting is much more expensive: the script must read style arrays from Google Sheets, convert them into the Feishu/Lark style model, and send additional write requests to the Feishu/Lark API.
+
+中文：Apps Script 有执行时间限制。复制单元格值相对快，因为脚本可以用 CSV 分块写入；但复制视觉格式要慢得多，因为脚本需要从 Google Sheets 读取样式数组、转换成飞书/ Lark 的样式模型，再向飞书/ Lark API 发送额外写入请求。
+
+For large sheets, fully rendering styles for every row can cause the scheduled job to exceed the Apps Script runtime limit before all tabs finish syncing. That is why this project copies all data rows, but limits style rendering to the first `LARGE_SHEET_VISUAL_ROWS` rows on large sheets.
+
+中文：对于大表，如果每一行都完整渲染样式，定时任务可能还没同步完所有子表就超过 Apps Script 的运行时间限制。所以本项目会完整复制所有数据行，但对大表只渲染前 `LARGE_SHEET_VISUAL_ROWS` 行的格式。
+
+This tradeoff keeps the report reliable: the data remains complete, key header formatting is preserved, and the daily automation is more likely to finish successfully.
+
+中文：这个取舍是为了保证报表同步可靠：数据仍然完整，关键表头格式可以保留，每日自动化也更容易稳定完成。
 
 ## License / 许可证
 
